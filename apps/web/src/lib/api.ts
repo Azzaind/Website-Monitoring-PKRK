@@ -165,6 +165,11 @@ async function http<T>(path: string, init?: RequestInit): Promise<T> {
   const token = auth.get();
   const headers = new Headers(init?.headers);
 
+  // Bypass peringatan browser ngrok free
+  if (!headers.has("ngrok-skip-browser-warning")) {
+    headers.set("ngrok-skip-browser-warning", "69420");
+  }
+
   if (token && !headers.has("Authorization")) {
     headers.set("Authorization", `Bearer ${token}`);
   }
@@ -379,7 +384,9 @@ export async function downloadCsv(name: string, start: string, end: string) {
   } else {
     const q = new URLSearchParams({ sensorName: name, startDate: start, endDate: end });
     const token = auth.get();
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = {
+      "ngrok-skip-browser-warning": "69420",
+    };
     if (token) headers["Authorization"] = `Bearer ${token}`;
 
     const res = await fetch(`${API_URL}/api/export/csv?${q}`, { headers });
@@ -410,7 +417,9 @@ export async function downloadExcel(name: string, start: string, end: string) {
 
   const q = new URLSearchParams({ sensorName: name, startDate: start, endDate: end });
   const token = auth.get();
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = {
+    "ngrok-skip-browser-warning": "69420",
+  };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
   const res = await fetch(`${API_URL}/api/export/excel?${q}`, { headers });
