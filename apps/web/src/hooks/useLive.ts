@@ -104,6 +104,9 @@ export function useLive(dummy = false) {
 
   // Sinkronisasi data dari REST API Backend
   const refresh = useCallback(async () => {
+    let sensorsLoaded = false;
+
+    // 1. Coba ambil ringkasan dari endpoint dashboard overview
     try {
       const overview = await getDashboardOverview();
       if (overview && overview.length > 0) {
@@ -111,6 +114,7 @@ export function useLive(dummy = false) {
           dev.sensors.forEach((s) => {
             if (s.latestValue !== null && s.recordedAt) {
               applySensor(s.name, s.unit, s.latestValue, s.recordedAt);
+              sensorsLoaded = true;
             }
           });
 
@@ -128,17 +132,46 @@ export function useLive(dummy = false) {
             });
           }
         });
-      } else {
-        // Coba endpoint sensor latest
+      }
+    } catch {
+      // getDashboardOverview gagal (misal jika backend GPS/overview error), lanjut fallback
+    }
+
+    // 2. Fallback: Ambil data sensor terkini dari /api/sensors/latest jika overview gagal
+    if (!sensorsLoaded) {
+      try {
         const list = await getLatest();
-        list.forEach((s) => {
-          if (s.readings[0]) {
-            applySensor(s.name, s.unit, s.readings[0].value, s.readings[0].recordedAt);
+        if (list && list.length > 0) {
+          list.forEach((s) => {
+            if (s.readings && s.readings[0]) {
+              applySensor(s.name, s.unit, s.readings[0].value, s.readings[0].recordedAt);
+            }
+          });
+        }
+      } catch {
+        // Backend sensor latest juga tidak tersedia
+      }
+    }
+
+    // 3. Ambil data GPS mandiri dari /api/locations/latest jika tersedia
+    try {
+      const locs = await getLatestLocations();
+      if (locs && locs.length > 0) {
+        locs.forEach((dev) => {
+          if (dev.location) {
+            applyGps({
+              deviceId: dev.deviceId,
+              deviceName: dev.deviceName,
+              latitude: dev.location.latitude,
+              longitude: dev.location.longitude,
+              accuracyMeters: dev.location.accuracyMeters,
+              recordedAt: dev.location.recordedAt,
+            });
           }
         });
       }
     } catch {
-      // Jika Backend offline, sensor tetap ada dengan nilai 0 (standby)
+      // Ignorir jika GPS backend belum siap
     }
   }, [applySensor, applyGps]);
 
